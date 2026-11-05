@@ -52,7 +52,9 @@ tasks.withType<PluginUnderTestMetadata>().configureEach {
 
 afterEvaluate {
     tasks.withType<PublishToMavenRepository>().configureEach {
-        isEnabled = isSnapshotBuild || publication.name == "pluginMaven"
+        isEnabled = isSnapshotBuild ||
+                publication.name == "pluginMaven" ||
+                repository.name == "GitHubPackages"
     }
 }
 

@@ -37,7 +37,22 @@ fun MavenPublication.configurePom() = pom {
     }
 }
 
-fun Project.configureMaven(handler: RepositoryHandler) = handler.maven {
+fun Project.configureMaven(handler: RepositoryHandler) {
+    configureSonatype(handler)
+    configureGitHubPackages(handler)
+}
+
+private fun Project.configureGitHubPackages(handler: RepositoryHandler) = handler.maven {
+    name = "GitHubPackages"
+    url = uri("https://maven.pkg.github.com/neurodivdev/gradle-play-publisher")
+
+    credentials {
+        username = System.getenv("GITHUB_ACTOR")
+        password = System.getenv("GITHUB_TOKEN")
+    }
+}
+
+private fun Project.configureSonatype(handler: RepositoryHandler) = handler.maven {
     name = if (isSnapshotBuild) "Snapshots" else "Release"
     url = if (isSnapshotBuild) {
         uri("https://oss.sonatype.org/content/repositories/snapshots/")
