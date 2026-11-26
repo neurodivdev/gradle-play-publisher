@@ -16,6 +16,7 @@ import org.gradle.testkit.runner.TaskOutcome.NO_SOURCE
 import org.gradle.testkit.runner.TaskOutcome.SUCCESS
 import org.junit.jupiter.api.Test
 import java.io.File
+import java.util.concurrent.ConcurrentHashMap
 
 class PublishListingsIntegrationTest : IntegrationTestBase(), SharedIntegrationTest,
         LifecycleIntegrationTests {
@@ -277,9 +278,28 @@ class PublishListingsIntegrationTest : IntegrationTestBase(), SharedIntegrationT
         assertThat(result.output).contains("a.png")
     }
 
+    @Test
+    fun `Publishing graphics waits until listings of new locales exist`() {
+        // language=gradle
+        val config = """
+            buildTypes {
+                everything {}
+            }
+
+            System.setProperty("NEW_LISTINGS_ONLY", "true")
+        """.withAndroidBlock()
+
+        val result = execute(config, "publishEverythingListing")
+
+        result.requireTask(taskName("Everything"), outcome = SUCCESS)
+        assertThat(result.output).contains("publishImages(locale=fr-FR, type=phoneScreenshots")
+    }
+
     companion object {
         @JvmStatic
         fun installFactories() {
+            newListingsOnly = System.clearProperty("NEW_LISTINGS_ONLY") == "true"
+            publishedLocales.clear()
             val publisher = object : FakePlayPublisher() {
                 override fun insertEdit(): EditResponse {
                     println("insertEdit()")
@@ -299,6 +319,9 @@ class PublishListingsIntegrationTest : IntegrationTestBase(), SharedIntegrationT
             val edits = object : FakeEditManager() {
                 override fun getImages(locale: String, type: String): List<GppImage> {
                     println("getImages(locale=$locale, type=$type)")
+                    check(!newListingsOnly || locale in publishedLocales) {
+                        "Listing for language '$locale' not found."
+                    }
                     return System.getProperty("HASHES")?.split(",").orEmpty().map {
                         newImage("url", it)
                     }
@@ -328,6 +351,8 @@ class PublishListingsIntegrationTest : IntegrationTestBase(), SharedIntegrationT
                                     "shortDescription=$shortDescription, " +
                                     "fullDescription=$fullDescription, " +
                                     "video=$video)")
+                    if (newListingsOnly) Thread.sleep(1000)
+                    publishedLocales += locale
                 }
 
                 override fun publishImages(locale: String, type: String, images: List<File>) {
@@ -338,5 +363,10 @@ class PublishListingsIntegrationTest : IntegrationTestBase(), SharedIntegrationT
             publisher.install()
             edits.install()
         }
+
+        private val publishedLocales: MutableSet<String> = ConcurrentHashMap.newKeySet()
+
+        @Volatile
+        private var newListingsOnly = false
     }
 }

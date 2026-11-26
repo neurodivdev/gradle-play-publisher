@@ -161,6 +161,8 @@ internal abstract class PublishListings @Inject constructor(
                     listingDir.set(listing)
                 }
             }
+            // Media of a new locale can only be uploaded once its listing exists in the edit
+            executor.await()
             for (medium in parameters.media.get()) {
                 executor.noIsolation().submit(MediaUploader::class) {
                     parameters.copy(this)
